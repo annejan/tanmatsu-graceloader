@@ -71,3 +71,11 @@ esp_err_t gl_input_read_mouse(gl_input_mouse_t* out) {
     gl_hidhost_mouse(out);
     return ESP_OK;
 }
+
+esp_err_t gl_input_read_gamepad(gl_input_gamepad_t* out) {
+    if (out == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    gl_hidhost_gamepad(out);
+    return ESP_OK;
+}

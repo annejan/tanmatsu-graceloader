@@ -37,6 +37,9 @@ bool gl_hidhost_navigation_held(bsp_input_navigation_key_t key);
 // Copy the mouse state (see gl_input_read_mouse).
 void gl_hidhost_mouse(gl_input_mouse_t* out);
 
+// Copy the gamepad state (see gl_input_read_gamepad).
+void gl_hidhost_gamepad(gl_input_gamepad_t* out);
+
 #ifdef __cplusplus
 }
 #endif
