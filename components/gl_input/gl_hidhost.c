@@ -17,6 +17,8 @@
 //   * Public API renamed to gl_hidhost_* and a one-shot, idempotent
 //     init that spawns its own pump task — apps and the loader don't
 //     need to call handle_hid_events() themselves.
+//   * Boot protocol mice: running totals of movement, wheel and button
+//     presses for gl_input_read_mouse.
 
 #include <string.h>
 #include "esp_log.h"
@@ -406,6 +408,53 @@ typedef struct {
 
 static const char *hid_proto_name_str[] = { "NONE", "KEYBOARD", "MOUSE" };
 
+// ---- Mouse -------------------------------------------------------------
+//
+// Written by the HID host's task on each report, read by the app through
+// gl_input_read_mouse: totals, so the app never misses what happened
+// between two of its reads.
+
+static portMUX_TYPE     mouse_lock  = portMUX_INITIALIZER_UNLOCKED;
+static gl_input_mouse_t mouse_state = {0};
+
+static void mouse_connected(bool connected) {
+    portENTER_CRITICAL(&mouse_lock);
+    mouse_state.connected = connected;
+    mouse_state.buttons   = 0;
+    portEXIT_CRITICAL(&mouse_lock);
+}
+
+static void hid_host_mouse_report_callback(const uint8_t *const data, const int length) {
+    if (length < (int)sizeof(hid_mouse_input_report_boot_t)) {
+        return;
+    }
+    const hid_mouse_input_report_boot_t *m = (const hid_mouse_input_report_boot_t *)data;
+    uint8_t buttons = m->buttons.val & (GL_INPUT_MOUSE_LEFT | GL_INPUT_MOUSE_RIGHT | GL_INPUT_MOUSE_MIDDLE);
+    // A boot report is three bytes; most mice send the wheel as a fourth.
+    int8_t wheel = length >= 4 ? (int8_t)data[3] : 0;
+
+    portENTER_CRITICAL(&mouse_lock);
+    uint8_t pressed = buttons & ~mouse_state.buttons;
+    for (int b = 0; b < 3; b++) {
+        if (pressed & (1 << b)) {
+            mouse_state.presses[b]++;
+        }
+    }
+    mouse_state.connected = true;
+    mouse_state.buttons   = buttons;
+    // Unsigned, so the totals wrap around instead of overflowing.
+    mouse_state.x     = (int32_t)((uint32_t)mouse_state.x + (uint32_t)(int32_t)m->x_displacement);
+    mouse_state.y     = (int32_t)((uint32_t)mouse_state.y + (uint32_t)(int32_t)m->y_displacement);
+    mouse_state.wheel = (int32_t)((uint32_t)mouse_state.wheel + (uint32_t)(int32_t)wheel);
+    portEXIT_CRITICAL(&mouse_lock);
+}
+
+void gl_hidhost_mouse(gl_input_mouse_t *out) {
+    portENTER_CRITICAL(&mouse_lock);
+    *out = mouse_state;
+    portEXIT_CRITICAL(&mouse_lock);
+}
+
 static inline bool key_in_set(const uint8_t *src, uint8_t key, unsigned length) {
     for (unsigned i = 0; i < length; i++) {
         if (src[i] == key) {
@@ -467,9 +516,11 @@ static void hid_host_interface_callback(hid_host_device_handle_t dev,
             if (dev_params.sub_class == HID_SUBCLASS_BOOT_INTERFACE &&
                 dev_params.proto     == HID_PROTOCOL_KEYBOARD) {
                 hid_host_keyboard_report_callback(data, data_length);
+            } else if (dev_params.sub_class == HID_SUBCLASS_BOOT_INTERFACE &&
+                       dev_params.proto     == HID_PROTOCOL_MOUSE) {
+                hid_host_mouse_report_callback(data, data_length);
             }
-            // Mouse and generic devices: ignored for now (no gl_input
-            // pointer surface yet). Plug-in extension point.
+            // Generic devices: ignored for now. Plug-in extension point.
             break;
 
         case HID_HOST_INTERFACE_EVENT_DISCONNECTED:
@@ -481,6 +532,9 @@ static void hid_host_interface_callback(hid_host_device_handle_t dev,
             memset(held_keys, 0, sizeof(held_keys));
             held_modifier = 0;
             portEXIT_CRITICAL(&held_lock);
+            if (dev_params.proto == HID_PROTOCOL_MOUSE) {
+                mouse_connected(false);
+            }
             break;
 
         case HID_HOST_INTERFACE_EVENT_TRANSFER_ERROR:
@@ -518,6 +572,10 @@ static void hid_host_device_event(hid_host_device_handle_t dev,
                 }
             }
             ESP_ERROR_CHECK(hid_host_device_start(dev));
+            if (dev_params.sub_class == HID_SUBCLASS_BOOT_INTERFACE &&
+                dev_params.proto     == HID_PROTOCOL_MOUSE) {
+                mouse_connected(true);
+            }
         }
     }
 }

@@ -2155,11 +2155,13 @@ extern char const __attribute__((weak)) symbol_getc_unlocked[] asm("getc_unlocke
 extern char const __attribute__((weak)) symbol_getenv[] asm("getenv");
 extern char const __attribute__((weak)) symbol_gettimeofday[] asm("gettimeofday");
 extern char const __attribute__((weak)) symbol_gl_hidhost_init[] asm("gl_hidhost_init");
+extern char const __attribute__((weak)) symbol_gl_hidhost_mouse[] asm("gl_hidhost_mouse");
 extern char const __attribute__((weak)) symbol_gl_hidhost_navigation_held[] asm("gl_hidhost_navigation_held");
 extern char const __attribute__((weak)) symbol_gl_hidhost_scancode_held[] asm("gl_hidhost_scancode_held");
 extern char const __attribute__((weak)) symbol_gl_input_get_queue[] asm("gl_input_get_queue");
 extern char const __attribute__((weak)) symbol_gl_input_init[] asm("gl_input_init");
 extern char const __attribute__((weak)) symbol_gl_input_read_action[] asm("gl_input_read_action");
+extern char const __attribute__((weak)) symbol_gl_input_read_mouse[] asm("gl_input_read_mouse");
 extern char const __attribute__((weak)) symbol_gl_input_read_navigation_key[] asm("gl_input_read_navigation_key");
 extern char const __attribute__((weak)) symbol_gl_input_read_scancode[] asm("gl_input_read_scancode");
 extern char const __attribute__((weak)) symbol_gmtime[] asm("gmtime");
@@ -6714,11 +6716,13 @@ static kbelf_builtin_sym const symbols[] = {
     { .name = "getenv", .vaddr = (size_t) symbol_getenv },
     { .name = "gettimeofday", .vaddr = (size_t) symbol_gettimeofday },
     { .name = "gl_hidhost_init", .vaddr = (size_t) symbol_gl_hidhost_init },
+    { .name = "gl_hidhost_mouse", .vaddr = (size_t) symbol_gl_hidhost_mouse },
     { .name = "gl_hidhost_navigation_held", .vaddr = (size_t) symbol_gl_hidhost_navigation_held },
     { .name = "gl_hidhost_scancode_held", .vaddr = (size_t) symbol_gl_hidhost_scancode_held },
     { .name = "gl_input_get_queue", .vaddr = (size_t) symbol_gl_input_get_queue },
     { .name = "gl_input_init", .vaddr = (size_t) symbol_gl_input_init },
     { .name = "gl_input_read_action", .vaddr = (size_t) symbol_gl_input_read_action },
+    { .name = "gl_input_read_mouse", .vaddr = (size_t) symbol_gl_input_read_mouse },
     { .name = "gl_input_read_navigation_key", .vaddr = (size_t) symbol_gl_input_read_navigation_key },
     { .name = "gl_input_read_scancode", .vaddr = (size_t) symbol_gl_input_read_scancode },
     { .name = "gmtime", .vaddr = (size_t) symbol_gmtime },
@@ -9125,6 +9129,6 @@ static kbelf_builtin_sym const symbols[] = {
 
 kbelf_builtin_lib const app_elf_lib_all = {
     .path        = "liball.so",
-    .symbols_len = 4557,
+    .symbols_len = 4559,
     .symbols     = symbols,
 };
